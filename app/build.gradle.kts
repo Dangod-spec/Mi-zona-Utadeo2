@@ -49,7 +49,7 @@ dependencies {
     implementation(libs.firebase.firestore)
     implementation(platform(libs.firebase.bom))
     implementation(libs.firebase.analytics)
-    implementation(libs.photoview)
+    implementation("androidx.recyclerview:recyclerview:1.3.2")
     testImplementation(libs.junit)
     implementation(libs.firebase.auth.ktx)
     androidTestImplementation(libs.androidx.junit)

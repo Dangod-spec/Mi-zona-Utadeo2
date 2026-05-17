@@ -1,0 +1,450 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+    <style>
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+        body {
+          font-family: sans-serif;
+          display: flex;
+          flex-direction: column;
+          height: 100vh;
+          background: #F3F0FC;
+          overflow: hidden;
+        }
+
+        /* ── CONTROLES ── */
+        #controls {
+          background: white;
+          margin: 10px 10px 0;
+          border-radius: 14px;
+          padding: 12px 14px;
+          border: 0.5px solid #E0DEF4;
+          display: flex;
+          flex-direction: column;
+          gap: 8px;
+        }
+
+        .select-row {
+          display: flex;
+          align-items: center;
+          background: #FAF9FF;
+          border-radius: 22px;
+          padding: 8px 14px;
+          border: 0.8px solid #C5C0ED;
+          gap: 8px;
+        }
+        .select-row label {
+          font-size: 11px;
+          color: #9E99C8;
+          white-space: nowrap;
+          min-width: 36px;
+        }
+        .select-row select {
+          flex: 1;
+          border: none;
+          outline: none;
+          font-size: 14px;
+          font-weight: 500;
+          color: #2D2660;
+          background: transparent;
+          cursor: pointer;
+        }
+
+        .btn-row { display: flex; gap: 8px; }
+        button {
+          flex: 1;
+          padding: 11px;
+          border: none;
+          border-radius: 22px;
+          font-size: 13px;
+          font-weight: 600;
+          cursor: pointer;
+          color: white;
+          letter-spacing: 0.2px;
+        }
+        .btn-go  { background: #5E35B1; }
+        .btn-go:active  { background: #4527A0; }
+        .btn-clr { background: #7E57C2; }
+        .btn-clr:active { background: #6A1FC2; }
+
+        /* ── BARRA INFO ── */
+        #info {
+          margin: 6px 10px 0;
+          background: #FEF3C7;
+          border: 0.5px solid #FDE68A;
+          border-radius: 8px;
+          padding: 6px 14px;
+          font-size: 11px;
+          color: #92400E;
+          min-height: 28px;
+          display: flex;
+          align-items: center;
+        }
+
+        /* ── MAPA ── */
+        #map-area {
+          flex: 1;
+          background: white;
+          margin: 6px 10px 0;
+          border-radius: 14px;
+          border: 0.5px solid #E0DEF4;
+          display: flex;
+          align-items: center;
+          justify-content: center;
+          overflow: hidden;
+          padding: 6px;
+          position: relative;
+        }
+        #map-area svg {
+          width: 100%;
+          height: 100%;
+          max-width: 100%;
+          max-height: 100%;
+        }
+
+        /* ── LEYENDA ── */
+        #legend {
+          margin: 6px 10px 10px;
+          background: white;
+          border-radius: 10px;
+          border: 0.5px solid #E0DEF4;
+          padding: 7px 14px;
+          display: flex;
+          align-items: center;
+          gap: 14px;
+          flex-wrap: wrap;
+        }
+        .leg-item {
+          display: flex;
+          align-items: center;
+          gap: 5px;
+          font-size: 10px;
+          color: #666;
+        }
+        .leg-dot {
+          width: 11px;
+          height: 11px;
+          border-radius: 3px;
+          flex-shrink: 0;
+        }
+        .leg-line {
+          width: 18px;
+          height: 2px;
+          background: #DC2626;
+          border-radius: 1px;
+          background: repeating-linear-gradient(90deg,#DC2626 0,#DC2626 5px,transparent 5px,transparent 8px);
+          flex-shrink: 0;
+        }
+    </style>
+</head>
+<body>
+
+<div id="controls">
+    <div class="select-row">
+        <label>Desde</label>
+        <select id="sel-o"><option value="">Selecciona origen...</option></select>
+    </div>
+    <div class="select-row">
+        <label>Hasta</label>
+        <select id="sel-d"><option value="">Selecciona destino...</option></select>
+    </div>
+    <div class="btn-row">
+        <button class="btn-go"  onclick="findPath()">Trazar ruta</button>
+        <button class="btn-clr" onclick="clearPath()">Limpiar ruta</button>
+    </div>
+</div>
+
+<div id="info">Selecciona origen y destino para trazar la ruta</div>
+
+<div id="map-area">
+    <svg viewBox="0 0 680 380" xmlns="http://www.w3.org/2000/svg" preserveAspectRatio="xMidYMid meet">
+        <defs>
+            <marker id="arrowhead" viewBox="0 0 10 10" refX="8" refY="5"
+                    markerWidth="5" markerHeight="5" orient="auto-start-reverse">
+                <path d="M2 1L8 5L2 9" fill="none" stroke="#DC2626"
+                      stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+            </marker>
+        </defs>
+
+        <!-- CORREDOR (fondo) -->
+        <rect x="60" y="130" width="490" height="100" fill="#FAF9FF" stroke="none"/>
+        <rect x="550" y="90"  width="90"  height="140" fill="#FAF9FF" stroke="none"/>
+
+        <!-- SALONES SUPERIORES -->
+        <rect id="r-s1"  x="60"  y="50" width="80" height="80" rx="3" fill="#EDE9FE" stroke="#7C6EBF" stroke-width="1"/>
+        <rect id="r-s2"  x="140" y="50" width="80" height="80" rx="3" fill="#EDE9FE" stroke="#7C6EBF" stroke-width="1"/>
+        <rect id="r-s3"  x="220" y="50" width="80" height="80" rx="3" fill="#EDE9FE" stroke="#7C6EBF" stroke-width="1"/>
+        <rect id="r-s4"  x="300" y="50" width="80" height="80" rx="3" fill="#EDE9FE" stroke="#7C6EBF" stroke-width="1"/>
+        <rect id="r-s5"  x="380" y="50" width="80" height="80" rx="3" fill="#EDE9FE" stroke="#7C6EBF" stroke-width="1"/>
+        <rect id="r-s6"  x="460" y="50" width="90" height="80" rx="3" fill="#EDE9FE" stroke="#7C6EBF" stroke-width="1"/>
+
+        <!-- SALONES INFERIORES -->
+        <rect id="r-s7"  x="100" y="230" width="80" height="85" rx="3" fill="#EDE9FE" stroke="#7C6EBF" stroke-width="1"/>
+        <rect id="r-s8"  x="180" y="230" width="80" height="85" rx="3" fill="#EDE9FE" stroke="#7C6EBF" stroke-width="1"/>
+        <rect id="r-s9"  x="260" y="230" width="80" height="85" rx="3" fill="#EDE9FE" stroke="#7C6EBF" stroke-width="1"/>
+        <rect id="r-s10" x="340" y="230" width="80" height="85" rx="3" fill="#EDE9FE" stroke="#7C6EBF" stroke-width="1"/>
+        <rect id="r-s11" x="420" y="230" width="80" height="85" rx="3" fill="#EDE9FE" stroke="#7C6EBF" stroke-width="1"/>
+        <rect id="r-s12" x="500" y="230" width="50" height="85" rx="3" fill="#EDE9FE" stroke="#7C6EBF" stroke-width="1"/>
+
+        <!-- ESCALERA SUPERIOR DERECHA -->
+        <rect id="r-st1" x="550" y="10" width="90" height="80" rx="3" fill="#FEF3C7" stroke="#D97706" stroke-width="1"/>
+        <line x1="556" y1="16" x2="634" y2="84" stroke="#D97706" stroke-width="0.7"/>
+        <line x1="565" y1="16" x2="634" y2="75" stroke="#D97706" stroke-width="0.7"/>
+        <line x1="574" y1="16" x2="634" y2="66" stroke="#D97706" stroke-width="0.7"/>
+        <line x1="583" y1="16" x2="634" y2="57" stroke="#D97706" stroke-width="0.7"/>
+        <line x1="592" y1="16" x2="634" y2="48" stroke="#D97706" stroke-width="0.7"/>
+        <line x1="556" y1="25" x2="625" y2="84" stroke="#D97706" stroke-width="0.7"/>
+        <line x1="556" y1="41" x2="607" y2="84" stroke="#D97706" stroke-width="0.7"/>
+        <line x1="556" y1="57" x2="589" y2="84" stroke="#D97706" stroke-width="0.7"/>
+        <text x="595" y="52" font-family="sans-serif" font-size="9" fill="#92400E" text-anchor="middle" dominant-baseline="middle">escalera</text>
+
+        <!-- ESCALERA INFERIOR IZQUIERDA -->
+        <rect id="r-st2" x="20" y="230" width="80" height="85" rx="3" fill="#FEF3C7" stroke="#D97706" stroke-width="1"/>
+        <line x1="26" y1="236" x2="94" y2="309" stroke="#D97706" stroke-width="0.7"/>
+        <line x1="26" y1="249" x2="94" y2="297" stroke="#D97706" stroke-width="0.7"/>
+        <line x1="26" y1="262" x2="94" y2="285" stroke="#D97706" stroke-width="0.7"/>
+        <line x1="39" y1="236" x2="94" y2="248" stroke="#D97706" stroke-width="0.7"/>
+        <line x1="52" y1="236" x2="94" y2="261" stroke="#D97706" stroke-width="0.7"/>
+        <text x="55" y="285" font-family="sans-serif" font-size="9" fill="#92400E" text-anchor="middle" dominant-baseline="middle">escalera</text>
+
+        <!-- BAÑOS INFERIOR DERECHA -->
+        <rect id="r-b1" x="550" y="230" width="90" height="85" rx="3" fill="#DBEAFE" stroke="#3B82F6" stroke-width="1"/>
+        <rect x="558" y="240" width="32" height="30" rx="4" fill="none" stroke="#3B82F6" stroke-width="1.2"/>
+        <rect x="596" y="240" width="32" height="30" rx="4" fill="none" stroke="#3B82F6" stroke-width="1.2"/>
+        <text x="595" y="288" font-family="sans-serif" font-size="9" fill="#1D4ED8" text-anchor="middle" dominant-baseline="middle">baños</text>
+
+        <!-- PUERTAS SUPERIORES -->
+        <path d="M140,130 A14,14 0 0,0 154,130" fill="none" stroke="#555" stroke-width="1"/>
+        <path d="M220,130 A14,14 0 0,0 234,130" fill="none" stroke="#555" stroke-width="1"/>
+        <path d="M300,130 A14,14 0 0,0 314,130" fill="none" stroke="#555" stroke-width="1"/>
+        <path d="M380,130 A14,14 0 0,0 394,130" fill="none" stroke="#555" stroke-width="1"/>
+        <path d="M460,130 A14,14 0 0,0 474,130" fill="none" stroke="#555" stroke-width="1"/>
+
+        <!-- PUERTAS INFERIORES -->
+        <path d="M100,230 A14,14 0 0,1 114,230" fill="none" stroke="#555" stroke-width="1"/>
+        <path d="M180,230 A14,14 0 0,1 194,230" fill="none" stroke="#555" stroke-width="1"/>
+        <path d="M260,230 A14,14 0 0,1 274,230" fill="none" stroke="#555" stroke-width="1"/>
+        <path d="M340,230 A14,14 0 0,1 354,230" fill="none" stroke="#555" stroke-width="1"/>
+        <path d="M420,230 A14,14 0 0,1 434,230" fill="none" stroke="#555" stroke-width="1"/>
+
+        <!-- ETIQUETAS SALONES SUPERIORES -->
+        <text x="100" y="90"  font-family="sans-serif" font-size="11" fill="#4C1D95" text-anchor="middle" dominant-baseline="middle">Salón 1</text>
+        <text x="180" y="90"  font-family="sans-serif" font-size="11" fill="#4C1D95" text-anchor="middle" dominant-baseline="middle">Salón 2</text>
+        <text x="260" y="90"  font-family="sans-serif" font-size="11" fill="#4C1D95" text-anchor="middle" dominant-baseline="middle">Salón 3</text>
+        <text x="340" y="90"  font-family="sans-serif" font-size="11" fill="#4C1D95" text-anchor="middle" dominant-baseline="middle">Salón 4</text>
+        <text x="420" y="90"  font-family="sans-serif" font-size="11" fill="#4C1D95" text-anchor="middle" dominant-baseline="middle">Salón 5</text>
+        <text x="505" y="90"  font-family="sans-serif" font-size="11" fill="#4C1D95" text-anchor="middle" dominant-baseline="middle">Salón 6</text>
+
+        <!-- ETIQUETAS SALONES INFERIORES -->
+        <text x="140" y="272" font-family="sans-serif" font-size="11" fill="#4C1D95" text-anchor="middle" dominant-baseline="middle">Salón 7</text>
+        <text x="220" y="272" font-family="sans-serif" font-size="11" fill="#4C1D95" text-anchor="middle" dominant-baseline="middle">Salón 8</text>
+        <text x="300" y="272" font-family="sans-serif" font-size="11" fill="#4C1D95" text-anchor="middle" dominant-baseline="middle">Salón 9</text>
+        <text x="380" y="272" font-family="sans-serif" font-size="11" fill="#4C1D95" text-anchor="middle" dominant-baseline="middle">Salón 10</text>
+        <text x="460" y="272" font-family="sans-serif" font-size="11" fill="#4C1D95" text-anchor="middle" dominant-baseline="middle">Salón 11</text>
+        <text x="525" y="272" font-family="sans-serif" font-size="11" fill="#4C1D95" text-anchor="middle" dominant-baseline="middle">Salón 12</text>
+
+        <!-- ETIQUETAS CORREDOR -->
+        <text x="305" y="167" font-family="sans-serif" font-size="9" fill="#B0A8D8" text-anchor="middle" dominant-baseline="middle">corredor</text>
+        <text x="305" y="213" font-family="sans-serif" font-size="9" fill="#B0A8D8" text-anchor="middle" dominant-baseline="middle">corredor</text>
+
+        <!-- MUROS EXTERIORES -->
+        <polyline fill="none" stroke="#4A4458" stroke-width="2" stroke-linejoin="round"
+                  points="60,50 460,50 460,130 550,130 550,10 640,10 640,230 550,230 550,315 100,315 100,230 20,230 20,315 100,315"/>
+        <line x1="60"  y1="50"  x2="60"  y2="315" stroke="#4A4458" stroke-width="2"/>
+        <line x1="60"  y1="315" x2="100" y2="315" stroke="#4A4458" stroke-width="2"/>
+        <line x1="550" y1="90"  x2="640" y2="90"  stroke="#4A4458" stroke-width="2"/>
+        <line x1="60"  y1="130" x2="460" y2="130" stroke="#4A4458" stroke-width="1.5"/>
+        <line x1="60"  y1="230" x2="550" y2="230" stroke="#4A4458" stroke-width="1.5"/>
+
+        <!-- DIVISIONES SALONES SUPERIORES -->
+        <line x1="140" y1="50" x2="140" y2="130" stroke="#4A4458" stroke-width="1.5"/>
+        <line x1="220" y1="50" x2="220" y2="130" stroke="#4A4458" stroke-width="1.5"/>
+        <line x1="300" y1="50" x2="300" y2="130" stroke="#4A4458" stroke-width="1.5"/>
+        <line x1="380" y1="50" x2="380" y2="130" stroke="#4A4458" stroke-width="1.5"/>
+        <line x1="460" y1="50" x2="460" y2="130" stroke="#4A4458" stroke-width="1.5"/>
+
+        <!-- DIVISIONES SALONES INFERIORES -->
+        <line x1="180" y1="230" x2="180" y2="315" stroke="#4A4458" stroke-width="1.5"/>
+        <line x1="260" y1="230" x2="260" y2="315" stroke="#4A4458" stroke-width="1.5"/>
+        <line x1="340" y1="230" x2="340" y2="315" stroke="#4A4458" stroke-width="1.5"/>
+        <line x1="420" y1="230" x2="420" y2="315" stroke="#4A4458" stroke-width="1.5"/>
+        <line x1="500" y1="230" x2="500" y2="315" stroke="#4A4458" stroke-width="1.5"/>
+
+        <!-- BADGE PISO -->
+        <rect x="66" y="56" width="54" height="16" rx="8" fill="#EDE9FE" stroke="#C4B5FD" stroke-width="0.5"/>
+        <text x="93" y="64" font-family="sans-serif" font-size="9" fill="#5E35B1" text-anchor="middle" dominant-baseline="middle" font-weight="600">Piso 2</text>
+
+        <!-- RUTA A* (se actualiza por JS) -->
+        <polyline id="route" fill="none" stroke="#DC2626" stroke-width="3"
+                  stroke-dasharray="10,5" stroke-linecap="round" stroke-linejoin="round"
+                  marker-end="url(#arrowhead)" points=""/>
+
+        <!-- MARCADORES A / B -->
+        <g id="mk-o" transform="translate(-100,-100)">
+            <circle r="10" fill="#2563EB" stroke="white" stroke-width="2"/>
+            <text font-family="sans-serif" font-size="10" fill="white" text-anchor="middle" dominant-baseline="middle" font-weight="700">A</text>
+        </g>
+        <g id="mk-d" transform="translate(-100,-100)">
+            <circle r="10" fill="#16A34A" stroke="white" stroke-width="2"/>
+            <text font-family="sans-serif" font-size="10" fill="white" text-anchor="middle" dominant-baseline="middle" font-weight="700">B</text>
+        </g>
+
+        <!-- NORTE -->
+        <text x="625" y="360" font-family="sans-serif" font-size="11" fill="#B0A8D8" text-anchor="middle">N ↑</text>
+    </svg>
+</div>
+
+<div id="legend">
+    <div class="leg-item">
+        <div class="leg-dot" style="background:#EDE9FE;border:0.8px solid #7C6EBF"></div>Salón
+    </div>
+    <div class="leg-item">
+        <div class="leg-dot" style="background:#FEF3C7;border:0.8px solid #D97706"></div>Escalera
+    </div>
+    <div class="leg-item">
+        <div class="leg-dot" style="background:#DBEAFE;border:0.8px solid #3B82F6"></div>Baños
+    </div>
+    <div class="leg-item">
+        <div class="leg-line"></div>Ruta
+    </div>
+    <div class="leg-item">
+        <svg width="22" height="14" style="flex-shrink:0">
+            <circle cx="6"  cy="7" r="5" fill="#2563EB"/>
+            <text x="6"  y="7" font-size="7" fill="white" text-anchor="middle" dominant-baseline="middle" font-weight="700">A</text>
+            <circle cx="17" cy="7" r="5" fill="#16A34A"/>
+            <text x="17" y="7" font-size="7" fill="white" text-anchor="middle" dominant-baseline="middle" font-weight="700">B</text>
+        </svg>Origen / Destino
+    </div>
+</div>
+
+<script>
+    const N = {
+      s1: {x:100,y:90,  label:'Salón 1',  rid:'r-s1'},
+      s2: {x:180,y:90,  label:'Salón 2',  rid:'r-s2'},
+      s3: {x:260,y:90,  label:'Salón 3',  rid:'r-s3'},
+      s4: {x:340,y:90,  label:'Salón 4',  rid:'r-s4'},
+      s5: {x:420,y:90,  label:'Salón 5',  rid:'r-s5'},
+      s6: {x:505,y:90,  label:'Salón 6',  rid:'r-s6'},
+      s7: {x:140,y:272, label:'Salón 7',  rid:'r-s7'},
+      s8: {x:220,y:272, label:'Salón 8',  rid:'r-s8'},
+      s9: {x:300,y:272, label:'Salón 9',  rid:'r-s9'},
+      s10:{x:380,y:272, label:'Salón 10', rid:'r-s10'},
+      s11:{x:460,y:272, label:'Salón 11', rid:'r-s11'},
+      s12:{x:525,y:272, label:'Salón 12', rid:'r-s12'},
+      st1:{x:595,y:50,  label:'Escalera superior', rid:'r-st1'},
+      st2:{x:55, y:272, label:'Escalera inferior',  rid:'r-st2'},
+      b1: {x:595,y:272, label:'Baños',    rid:'r-b1'},
+      cu1:{x:100,y:155},cu2:{x:180,y:155},cu3:{x:260,y:155},
+      cu4:{x:340,y:155},cu5:{x:420,y:155},cu6:{x:505,y:155},
+      cur:{x:595,y:155},
+      cl0:{x:60, y:205},
+      cl1:{x:140,y:205},cl2:{x:220,y:205},cl3:{x:300,y:205},
+      cl4:{x:380,y:205},cl5:{x:460,y:205},cl6:{x:525,y:205},
+      clr:{x:595,y:205},
+      st1e:{x:595,y:130},
+      st2e:{x:60, y:230},
+    };
+
+    const EDGES=[
+      ['s1','cu1'],['s2','cu2'],['s3','cu3'],['s4','cu4'],['s5','cu5'],['s6','cu6'],
+      ['cu1','cu2'],['cu2','cu3'],['cu3','cu4'],['cu4','cu5'],['cu5','cu6'],['cu6','cur'],
+      ['s7','cl1'],['s8','cl2'],['s9','cl3'],['s10','cl4'],['s11','cl5'],['s12','cl6'],
+      ['cl0','cl1'],['cl1','cl2'],['cl2','cl3'],['cl3','cl4'],['cl4','cl5'],['cl5','cl6'],['cl6','clr'],
+      ['cu1','cl0'],['cu1','cl1'],['cu2','cl2'],['cu3','cl3'],
+      ['cu4','cl4'],['cu5','cl5'],['cu6','cl6'],['cur','clr'],
+      ['st1','st1e'],['st1e','cur'],
+      ['st2','st2e'],['st2e','cl0'],
+      ['b1','clr'],
+    ];
+
+    const G={};
+    Object.keys(N).forEach(k=>G[k]=[]);
+    EDGES.forEach(([a,b])=>{G[a].push(b);G[b].push(a);});
+
+    function dist(a,b){return Math.hypot(N[a].x-N[b].x,N[a].y-N[b].y);}
+
+    function aStar(start,goal){
+      const open=new Set([start]),came={},g={},f={};
+      Object.keys(N).forEach(k=>{g[k]=Infinity;f[k]=Infinity;});
+      g[start]=0;f[start]=dist(start,goal);
+      while(open.size){
+        let cur=[...open].reduce((a,b)=>f[a]<f[b]?a:b);
+        if(cur===goal){
+          const p=[];
+          while(cur){p.unshift(cur);cur=came[cur];}
+          return p;
+        }
+        open.delete(cur);
+        for(const nb of G[cur]){
+          const tg=g[cur]+dist(cur,nb);
+          if(tg<g[nb]){came[nb]=cur;g[nb]=tg;f[nb]=tg+dist(nb,goal);open.add(nb);}
+        }
+      }
+      return null;
+    }
+
+    const named=Object.entries(N).filter(([,v])=>v.label);
+    ['sel-o','sel-d'].forEach(id=>{
+      const sel=document.getElementById(id);
+      named.forEach(([k,v])=>sel.add(new Option(v.label,k)));
+    });
+
+    const HL_O='#BFDBFE';const HL_D='#BBF7D0';
+    const ST_O='#2563EB';const ST_D='#16A34A';
+    const DEF_SALON='#EDE9FE';const DEF_ST='#FEF3C7';const DEF_BT='#DBEAFE';
+    const STR_SALON='#7C6EBF';const STR_ST='#D97706';const STR_BT='#3B82F6';
+
+    function getRoomDefaults(id){
+      if(id==='r-b1')  return [DEF_BT,STR_BT];
+      if(id==='r-st1'||id==='r-st2') return [DEF_ST,STR_ST];
+      return [DEF_SALON,STR_SALON];
+    }
+
+    function clearHighlights(){
+      document.querySelectorAll('[id^="r-"]').forEach(el=>{
+        const [f,s]=getRoomDefaults(el.id);
+        el.setAttribute('fill',f);
+        el.setAttribute('stroke',s);
+        el.setAttribute('stroke-width','1');
+      });
+    }
+
+    function findPath(){
+      const o=document.getElementById('sel-o').value;
+      const d=document.getElementById('sel-d').value;
+      if(!o||!d||o===d){
+        document.getElementById('info').textContent='⚠ Selecciona origen y destino distintos';
+        return;
+      }
+      const path=aStar(o,d);
+      clearHighlights();
+      if(!path){
+        document.getElementById('info').textContent='Sin ruta disponible';
+        return;
+      }
+      document.getElementById('route').setAttribute('points',
+        path.map(k=>`${N[k].x},${N[k].y}`).join(' '));
+
+      const ro=document.getElementById(N[o].rid);
+      const rd=document.getElementById(N[d].rid);
+      if(ro){ro.setAttribute('fill',HL_O);ro.setAttribute('stroke',ST_O);ro.setAttribute('stroke-width','2');}
+      if(rd){rd.setAttribute('fill',HL_D);rd.setAttribute('stroke',ST_D);rd.setAttribute('stroke-width','2');}
+
+      document.getElementById('mk-o').setAttribute('transform',`translate(${N[o].x},${N[o].y})`);
+      document.getElementById('mk-d').setAttribute('transform',`translate(${N[d].x},${N[d].y})`);
+      document.getElementById('info').textContent='📍 '+N[o].label+'  →  '+N[d].label;
+    }
+
+    function clearPath(){
+      document.getElementById('route').setAttribute('points','');
+      document.getElementById('mk-o').setAttribute('transform','translate(-100,-100)');
+      document.getElementById('mk-d').setAttribute('transform','translate(-100,-100)');
+      clearHighlights();
+      document.getElementById('sel-o').value='';
+      document.getElementById('sel-d').value='';
+      document.getElementById('info').textContent='Selecciona origen y destino para trazar la ruta';
+    }
+</script>
+</body>
+</html>

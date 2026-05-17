@@ -2,7 +2,9 @@ package com.example.ptoyecto
 
 import android.content.Intent
 import android.os.Bundle
+import android.view.View
 import android.widget.ImageView
+import android.widget.ProgressBar
 import android.widget.TextView
 import android.widget.Toast
 import androidx.appcompat.app.AlertDialog
@@ -21,25 +23,36 @@ class Menu : AppCompatActivity() {
 
         auth = FirebaseAuth.getInstance()
         val user = auth.currentUser
-        val welcomeTextView: TextView = findViewById(R.id.textView3)
+
+        val welcomeTextView: TextView  = findViewById(R.id.textView3)
+        val greetingTextView: TextView = findViewById(R.id.textView_sub)
+        val loadingIndicator: ProgressBar = findViewById(R.id.loading_nombre)
+
+        // Estado inicial: ocultar nombre, mostrar spinner
+        welcomeTextView.visibility = View.INVISIBLE
+        loadingIndicator.visibility = View.VISIBLE
+        greetingTextView.text = "Bienvenido de nuevo"
 
         if (user != null) {
-            val uid = user.uid
             val db = FirebaseFirestore.getInstance()
-            val docRef = db.collection("usuarios").document(uid)
-
-            docRef.get().addOnSuccessListener { document ->
-                if (document != null && document.exists()) {
-                    val nombreUsuario = document.getString("nombre")
-                    welcomeTextView.text = "Bienvenido, $nombreUsuario"
-                } else {
-                    welcomeTextView.text = "Bienvenido"
+            db.collection("usuarios").document(user.uid)
+                .get()
+                .addOnSuccessListener { document ->
+                    loadingIndicator.visibility = View.GONE
+                    welcomeTextView.visibility = View.VISIBLE
+                    val nombre = if (document != null && document.exists())
+                        document.getString("nombre") else null
+                    welcomeTextView.text = "${nombre ?: "Estudiante"} 👋"
                 }
-            }.addOnFailureListener {
-                welcomeTextView.text = "Bienvenido"
-            }
+                .addOnFailureListener {
+                    loadingIndicator.visibility = View.GONE
+                    welcomeTextView.visibility = View.VISIBLE
+                    welcomeTextView.text = "Estudiante 👋"
+                }
         } else {
-            welcomeTextView.text = "Bienvenido"
+            loadingIndicator.visibility = View.GONE
+            welcomeTextView.visibility = View.VISIBLE
+            welcomeTextView.text = "Estudiante 👋"
         }
 
         setupMenuButtons()
@@ -50,16 +63,17 @@ class Menu : AppCompatActivity() {
             startActivity(Intent(this, Eventos::class.java))
         }
 
+        // Servicios ahora abre la pantalla real
         findViewById<CardView>(R.id.servicios_button).setOnClickListener {
-            Toast.makeText(this, "Servicios - Próximamente", Toast.LENGTH_SHORT).show()
-        }
-
-        findViewById<CardView>(R.id.mapa_button).setOnClickListener {
-            startActivity(Intent(this, Mapa::class.java))
+            startActivity(Intent(this, Servicios::class.java))
         }
 
         findViewById<CardView>(R.id.horarios_button).setOnClickListener {
             startActivity(Intent(this, Horario::class.java))
+        }
+
+        findViewById<CardView>(R.id.mapa_button).setOnClickListener {
+            startActivity(Intent(this, Mapa::class.java))
         }
 
         findViewById<ImageView>(R.id.cuenta).setOnClickListener {
